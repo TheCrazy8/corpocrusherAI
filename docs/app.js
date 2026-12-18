@@ -7,13 +7,14 @@ function authStatus(msg=''){el('auth-status').textContent=msg}
 function fail(e){return e?.message||String(e)}
 function buttonState(){el('send').disabled=busy||!current;el('new').disabled=busy;el('delete').disabled=busy||!current;el('refresh').disabled=busy;el('backend').disabled=busy;el('mode').disabled=busy;el('model').disabled=busy;el('signout').disabled=busy;for(const b of el('chats').children)b.disabled=busy}
 async function checked(p){const {data,error}=await p;if(error)throw error;return data}
+function isStorageDemo(){return cfg.backends[el('backend').value]===null}
 function backend(){return cfg.backends[el('backend').value].replace(/\/$/,'')}
 async function api(path,body){
  const s=await checked(db.auth.getSession());
  if(!s.session)throw new Error('Sign in again.');
  const opt={headers:{Authorization:'Bearer '+s.session.access_token}};
  if(body){opt.method='POST';opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body)}
- const res=await fetch(backend()+path,opt);
+ const res=await fetch(backend()+path,{...opt,redirect:'error'});
  let data;try{data=await res.json()}catch{throw new Error('Invalid backend response')}
  if(!res.ok)throw new Error(typeof data.detail==='string'?data.detail:'Backend error '+res.status);
  return data;
@@ -21,6 +22,7 @@ async function api(path,body){
 async function loadModels(){
  const before=el('backend').value;el('connection').textContent='Connecting…';
  el('model').replaceChildren(new Option('Demo (no AI)','demo'));
+ if(isStorageDemo()){el('connection').textContent='Cloud storage test — no AI model connected';return;}
  try{const r=await api('/v1/models');if(before!==el('backend').value||!session)return;
  el('model').replaceChildren(...r.models.map(m=>new Option(m.label+(m.remote?' · remote':''),m.id)));
  el('connection').textContent='Backend connected';}
@@ -38,7 +40,7 @@ async function listChats(){
  buttonState();
 }
 function message(m){const box=document.createElement('article');box.className='message '+(m.role==='user'?'user':'assistant');
- const caption=document.createElement('small');caption.textContent=m.role==='user'?'You':'AI'+(m.models?.length?' · '+m.models.join(' → '):'');
+ const caption=document.createElement('small');caption.textContent=m.role==='user'?'You':m.models?.includes('storage-demo')?'Cloud storage test':'AI'+(m.models?.length?' · '+m.models.join(' → '):'');
  const body=document.createElement('div');body.className='body';body.textContent=m.content;box.append(caption,body);el('messages').append(box);}
 function empty(s='Start a conversation to begin.'){const div=document.createElement('div');div.className='welcome';div.textContent=s;el('messages').replaceChildren(div)}
 async function select(id){
@@ -67,7 +69,14 @@ async function send(event){
  event.preventDefault();if(busy||!current)return;
  const prompt=el('prompt').value.trim();if(!prompt)return;
  const id=current;busy=true;buttonState();status('Processing your message…');
- try{await api('/v1/chat',{conversation_id:id,prompt,mode:el('mode').value,model:el('model').value});
+ try{
+ if(isStorageDemo()){
+  const base={conversation_id:id,user_id:session.user.id};
+  await checked(db.from('messages').insert([
+    {...base,role:'user',content:prompt,models:[]},
+    {...base,role:'assistant',content:'Cloud storage is connected. Your message and this test response are saved to your account. Choose a configured Python backend for generated AI replies.',models:['storage-demo']}
+  ]));
+ }else{await api('/v1/chat',{conversation_id:id,prompt,mode:el('mode').value,model:el('model').value});}
  el('prompt').value='';busy=false;await select(id);status('Saved to your account.')}
  catch(e){status(fail(e)+' — refresh before retrying if the request may have completed.')}
  finally{busy=false;buttonState()}
