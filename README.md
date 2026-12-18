@@ -1,2 +1,176 @@
-# corpocrusherAI
-an ai to be free for me
+# ModularAI — v0.1.0
+
+A Python-first hybrid AI platform starter. **ModularAI is a provisional name.**
+A static website is served from GitHub Pages; Python runs on separate cloud,
+self-hosted or local infrastructure. Supabase handles authentication and cloud
+conversations.
+
+## What actually works in this version
+
+- Email/password account registration, sign-in and sign-out using Supabase Auth.
+- Create, view, refresh and delete cloud-synced conversations.
+- Python API authenticates every chat request with your Supabase user token.
+- Row Level Security and a composite foreign key isolate each user's data.
+- Six prompt-based operating modes; provider adapters for OpenAI-compatible
+  chat-completion APIs, including local model servers with compatible endpoints.
+- Demo mode (no generative AI), explicit provider selection, automatic ordered
+  fallback, optional sequential two-model draft/review.
+- Frontend endpoints configured by the operator; local, self-hosted and cloud
+  installations run the same API. Docker packaging included.
+- Twelve automated tests with mocked Supabase and model endpoints.
+
+This starter does not yet have realtime updates, local-only or E2E encrypted
+chats, graph/vector memory, agent execution, plugins, uploads, PWA installation,
+passkeys, collaboration, or generated artifacts. Those are future modules.
+"Local backend" only means local Python/model computation: account authentication
+and synchronized history still use Supabase. Do not use it for local-only data.
+
+## 1. Create your Supabase project
+
+1. Create a new project at https://supabase.com/dashboard.
+2. In its SQL Editor, run the entire contents of `sql/setup.sql` once.
+3. Confirm email/password signups are enabled. Keep email confirmation enabled
+   for public signups and configure reliable email delivery if going public.
+4. Under Auth URL Configuration, set the Site URL to your GitHub Pages project
+   URL (such as https://YOUR_USERNAME.github.io/YOUR_REPO/) and add that exact
+   URL plus http://localhost:8080/ to permitted redirect URLs.
+5. Copy the project URL and **publishable** API key from project settings.
+   Never use a secret or service-role key for this starter.
+
+Before inviting other users, test with two disposable accounts: create chats in
+both, and verify neither account can read, modify, or delete the other's rows.
+The included tests check server-side behavior using mocks, not live RLS.
+
+## 2. Configure and run Python
+
+Install Python 3.12+, then from this repository:
+
+    python -m venv .venv
+
+Activate on Linux/macOS: `source .venv/bin/activate`
+or on Windows PowerShell: `.venv\Scripts\Activate.ps1`
+
+    python -m pip install -r requirements.txt
+
+Copy `.env.example` to `.env`, then fill in the project URL and publishable key.
+Do not commit this file. The local launcher reads simple KEY=value lines, with
+unquoted JSON for MODEL_PROVIDERS.
+
+    python run.py
+
+Check http://localhost:8000/health. It should report configured:true if the two
+Supabase configuration values are set. This does not validate them.
+
+## 3. Configure and run the website
+
+Edit `docs/config.js` with the same public project URL and publishable key.
+Keep the Local development endpoint enabled for this first test.
+
+In a separate terminal, run:
+
+    python -m http.server 8080 --directory docs
+
+Open http://localhost:8080/ in your browser, register, confirm your email,
+sign in, create a conversation, and send a message in Demo mode. Refresh the
+page to see the persisted messages. Demo mode confirms the wiring; it is not
+a language model. The pinned supabase-js 2.120.1 script loads from jsDelivr.
+A production build should vendor the verified bundle with integrity checking
+or use an npm build with a committed dependency lockfile.
+
+## 4. Connect real language models
+
+Set MODEL_PROVIDERS to a JSON array in .env. For example:
+
+    MODEL_PROVIDERS=[{"name":"local","base_url":"http://127.0.0.1:11434/v1","model":"YOUR_INSTALLED_MODEL"},{"name":"cloud","base_url":"https://api.openai.com/v1","model":"YOUR_MODEL","key_env":"CLOUD_MODEL_KEY"}]
+
+Replace values with a compatible installed model or a model available to your
+provider account. Model endpoint must implement POST /chat/completions and
+support the standard text messages and max_tokens fields. Some providers or
+models require additional adapter code.
+
+For a cloud provider, put its API key **only** in your backend environment:
+
+    CLOUD_MODEL_KEY=your_private_key
+
+In Supabase Authentication > Users, copy your user UUID into
+ALLOWED_USER_IDS. Real models are disabled for accounts not on that list.
+Restart Python and select a model in the browser.
+
+- Demo: no model charges.
+- Auto: tries configured providers in order until one succeeds.
+- Explicit model: uses only that provider.
+- Review: first model drafts, second model reviews and produces the final answer.
+  It is not independent fact verification; can charge for two calls.
+
+Real providers receive selected recent chat messages. Do not send confidential
+content to providers you do not trust. Even when using a local model, the
+cloud chat database still contains messages.
+
+## 5. Publish with GitHub Pages
+
+1. Create a repository and commit the project files. Never commit .env, model
+   secrets, tokens, or a private Supabase API key.
+2. Under Settings > Pages, choose Deploy from a branch, your default branch,
+   and the /docs folder. The .nojekyll file is already provided.
+3. Deploy the Python backend separately (see below).
+4. Uncomment/add its HTTPS URL in docs/config.js under backends.
+   Only list backend hosts you control: the website sends the user's Supabase
+   bearer token to the selected host.
+5. Configure the backend's ALLOWED_ORIGINS to include the exact website origin,
+   e.g. https://YOUR_USERNAME.github.io (origin has no repository path).
+6. Set the corresponding Supabase Auth redirect URLs as in step 1. Recommit the
+   public config and verify registration, sign-in, and a demo conversation.
+
+GitHub Pages does not run the Python server. Leaving the entire repo public is
+safe only if secrets remain external; /docs is the published frontend.
+
+## 6. Backend deployment choices
+
+- Cloud: deploy the Dockerfile to a Python/container host; inject the environment
+  configuration as host secrets. Route HTTPS to container port 8000; use an
+  HTTPS deployment URL in docs/config.js.
+- Self-hosted: same container or virtualenv on your server behind a trusted HTTPS
+  reverse proxy. Do not publish a plaintext Python API.
+- Local: run.py binds to loopback by default; serve the frontend locally for the
+  most reliable connection. A GitHub Pages HTTPS page can be blocked from calling
+  a loopback HTTP API by browser policies; the local frontend avoids this issue.
+  The default CSP allows HTTPS endpoints and only the standard local port 8000.
+  Adjust CSP deliberately if you change the loopback port.
+
+Set the origin allowlist on each backend, and configure the same Supabase project
+if you want to switch compute backends while keeping your account/history.
+
+## Tests
+
+    python -m unittest discover -s tests -v
+
+Mocked tests cover auth failures, cross-user conversation rejection, persistence
+request shape, allowlist, fallback, draft/review, rate limit, and failed generation.
+No real cloud environment or paid provider is required for automated tests.
+
+## Security and production readiness
+
+This is an early development preview. It should not be advertised as production
+ready. Before open public deployment add distributed usage limits and spending
+quotas, request concurrency limits, abuse prevention, account deletion,
+monitoring with redacted logs, dependency locking/auditing, verified browser
+CSP/script integrity, live integration tests, backup/restore and a security
+review. The current rate limiter is per process and resets on restart. There is
+no streaming or idempotent request recovery yet, so refresh the conversation
+before retrying ambiguous failures. The UI shows the latest 200 messages; model
+context is bounded to 16 recent messages and 24,000 history characters.
+The server never uses a Supabase service-role key, and clients can alter only
+their own authorized rows. Stored assistant text is not proof of provenance.
+The browser renders model output as text, not executable HTML.
+
+## Roadmap
+
+1. Stable auth, cloud chat, server deployment, settings, model routing (v0.1).
+2. User/persona configuration, project organization, local persistence.
+3. Vector memory, citations, knowledge indexing, privacy modes and sync.
+4. Sandboxed tool engine, task approval, agents, scheduling, auditing.
+5. Multimodal providers, artifacts, editing, PWA and voice.
+6. Collaboration, plugin ecosystem, advanced reasoning/evaluation, adapters,
+   distribution and operational hardening.
+
+See ARCHITECTURE.md for the module boundaries.

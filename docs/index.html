@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ModularAI</title>
+<meta name="description" content="Your personal AI workspace">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; connect-src 'self' https: http://localhost:8000 http://127.0.0.1:8000; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="style.css">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+<script defer src="config.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<div id="setup" role="status" class="notice" hidden></div>
+<section id="auth" class="auth">
+ <div class="auth-card">
+  <div class="brand"><span class="mark">✳</span> ModularAI</div>
+  <h1>Your AI workspace.</h1><p>Sign in to access conversations wherever you work.</p>
+  <form id="auth-form">
+   <label>Email<input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+   <label>Password<input id="password" type="password" autocomplete="current-password" required minlength="8"></label>
+   <button type="submit">Sign in</button><button id="signup" type="button" class="secondary">Create account</button>
+  </form>
+  <p id="auth-status" role="status"></p>
+ </div>
+</section>
+<div id="workspace" class="workspace" hidden>
+ <aside>
+  <div class="brand"><span class="mark">✳</span> ModularAI</div>
+  <button id="new" class="new">＋ New conversation</button>
+  <div class="section-label">Conversations</div><nav id="chats" aria-label="Conversations"></nav>
+  <div class="account"><span id="account"></span><button class="secondary" id="signout">Sign out</button></div>
+ </aside>
+ <main>
+  <header>
+   <div><h1 id="chat-title">Your workspace</h1><p class="subtitle" id="connection">Select a backend</p></div>
+   <div class="options">
+    <label>Backend<select id="backend"></select></label>
+    <label>Mode<select id="mode"><option value="assistant">Assistant</option><option value="companion">Companion</option><option value="developer">Developer</option><option value="researcher">Researcher</option><option value="creative">Creative</option><option value="productivity">Productivity</option></select></label>
+    <label>Model<select id="model"><option value="demo">Demo (no AI)</option></select></label>
+   </div>
+  </header>
+  <div class="thread" id="messages" aria-live="polite"><div class="welcome"><span class="mark">✳</span><h2>What are we working on?</h2><p>Start a conversation to begin.</p></div></div>
+  <div class="bottom"><p id="status" role="status"></p><button id="refresh" class="secondary">Refresh</button><button id="delete" class="secondary">Delete chat</button>
+   <form id="composer"><textarea id="prompt" rows="3" maxlength="8000" placeholder="Send a message…" aria-label="Message" required></textarea><button type="submit" id="send">Send</button></form>
+   <small>Chats are saved to your account in Supabase. Real model providers may receive conversation context.</small>
+  </div>
+ </main>
+</div>
+</body></html>
