@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Models & datasets · ModularAI</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self'; connect-src 'self' https:; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="style.css?v=0.3.0">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+<script defer src="config.js?v=0.3.0"></script><script defer src="hub-library.js?v=0.3.0"></script><script defer src="browser-ai.js?v=0.3.0"></script><script defer src="library.js?v=0.3.0"></script>
+</head><body>
+<div class="library-page">
+ <div class="library-header"><div><a class="back-link" href="./">← Back to chat</a><h1>Models &amp; datasets</h1><p id="library-account" class="subtitle">Checking account…</p></div><span class="brand"><span class="mark">✳</span> ModularAI</span></div>
+ <div class="library-grid">
+  <section class="library-panel">
+   <h2>Hugging Face models</h2>
+   <p>Browse public repositories and download any listed file. Run compatible ONNX chat models locally. Large models may exceed device memory.</p>
+   <form id="model-form"><label>Model repository ID or URL<input id="model-repo" required maxlength="300" placeholder="onnx-community/SmolLM2-135M-Instruct-ONNX-MHA"></label><div class="actions"><button id="find-model" type="submit">Find exact model</button><button id="search-model" type="button" class="secondary">Search Hub</button></div></form><div id="model-matches" class="saved-list"></div>
+   <p id="model-status" role="status"></p>
+   <div id="model-result" hidden>
+    <div class="library-info"><strong id="model-title"></strong><p id="model-meta"></p><a id="model-page" target="_blank" rel="noopener noreferrer">Open on Hugging Face</a></div>
+    <label>Repository files<select id="model-files"></select></label><a id="download-file" class="download-link" target="_blank" rel="noopener noreferrer">Download selected file</a>
+    <div id="chat-config" hidden>
+     <h3>Run in browser</h3><div class="field-grid"><label>Weight format<select id="model-format"></select></label><label>Compute<select id="model-device"><option value="wasm">CPU / WASM</option><option value="webgpu">WebGPU (if supported)</option></select></label></div>
+     <p class="subtitle">Compatibility is tested when the model loads. Only supported ONNX chat models work here; GGUF and SafeTensors files can be downloaded for other runtimes.</p>
+     <div class="actions"><button id="save-model">Save to account</button><button id="load-model" class="secondary">Download &amp; test</button><button id="stop-model" class="secondary" hidden>Stop</button></div>
+    </div>
+   </div>
+   <h3>Saved model presets</h3><div id="saved-models" class="saved-list"></div>
+  </section>
+  <section class="library-panel">
+   <h2>Knowledge datasets</h2>
+   <p>Import small text samples as searchable context for browser chat. This does not train or fine-tune model weights.</p>
+   <form id="dataset-form"><label>Dataset repository ID or URL<input id="dataset-repo" required maxlength="300" placeholder="cornell-movie-review-data/rotten_tomatoes"></label><div class="actions"><button id="find-dataset" type="submit">Find dataset splits</button><button id="search-dataset" type="button" class="secondary">Search Hub</button></div></form><div id="dataset-matches" class="saved-list"></div>
+   <div id="dataset-result" hidden>
+    <a id="dataset-page" target="_blank" rel="noopener noreferrer">Open dataset files on Hugging Face</a>
+    <label>Configuration / split<select id="dataset-split"></select></label>
+    <div class="field-grid"><label>Starting row<input type="number" id="dataset-offset" value="0" min="0" step="1"></label><label>Rows (max 100)<input type="number" id="dataset-length" value="20" min="1" max="100" step="1"></label></div>
+    <button id="preview-rows" class="secondary">Preview rows</button>
+   </div>
+   <div id="dataset-columns" hidden><label>Text columns (select one or more)<select id="columns" multiple size="4"></select></label><button id="prepare-rows" class="secondary">Prepare selected columns</button></div>
+   <div class="file-import"><h3>Import from your device</h3><label>Text, Markdown, CSV, JSON or JSONL (up to 1 MB)<input type="file" id="dataset-file" accept=".txt,.md,.csv,.json,.jsonl,text/plain,text/csv,application/json"></label><button id="preview-file" class="secondary">Preview file</button></div>
+   <p id="dataset-status" role="status"></p>
+   <div id="dataset-preview" hidden><label>Dataset name<input id="dataset-title" maxlength="180"></label><pre id="preview-content"></pre><p class="subtitle" id="preview-summary"></p><button id="save-dataset">Save dataset to account</button></div>
+   <h3>Saved datasets</h3><div id="saved-datasets" class="saved-list"></div>
+  </section>
+ </div>
+ <p class="subtitle">Public Hub lookups use Hugging Face directly; imported text and saved presets sync through your private Supabase account. Review repository licenses before downloading or importing data.</p>
+</div>
+</body></html>
