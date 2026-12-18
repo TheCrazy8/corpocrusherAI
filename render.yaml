@@ -1,0 +1,19 @@
+# Free hobby deployment. Supabase handles all cloud storage.
+services:
+  - type: web
+    name: corpocrusher-ai-api
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        value: https://hkzeaylunsdpivzzxzib.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_6dul7tJEYuSX0QNE070I1w_g28D7YwF
+      - key: ALLOWED_ORIGINS
+        value: https://thecrazy8.github.io,http://localhost:8080,http://127.0.0.1:8080
+      - key: REQUESTS_PER_MINUTE
+        value: "6"

@@ -1,9 +1,21 @@
-# ModularAI — v0.1.0
+# ModularAI — v0.1.1
 
 A Python-first hybrid AI platform starter. **ModularAI is a provisional name.**
 A static website is served from GitHub Pages; Python runs on separate cloud,
 self-hosted or local infrastructure. Supabase handles authentication and cloud
 conversations.
+
+## Hosted deployment quick start
+
+- Website: https://thecrazy8.github.io/corpocrusherAI/
+- Supabase project: `https://hkzeaylunsdpivzzxzib.supabase.co`
+- The browser already includes the **publishable** Supabase connection key. It does not contain private model API keys.
+- Cloud storage demo lets signed-in users test database persistence without any Python server. It does not generate AI responses.
+- [Deploy the Python API on Render (Free plan)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FTheCrazy8%2FcorpocrusherAI) using `render.yaml`. Review the selected plan before deploying. Render's free instance spins down when idle and can take about a minute to wake.
+- Once Render reports a successful deploy, copy the exact HTTPS service URL from its dashboard. Open `docs/config.js` and add that URL as a trusted backend. Do not guess the URL: the application passes user authentication tokens to the configured backend.
+- The CORS origin and Supabase settings are already specified in the Blueprint. No separate Render database is required.
+- For generated AI replies, set `MODEL_PROVIDERS` and the appropriate model credential in the **Render environment settings**, and set `ALLOWED_USER_IDS` to your account UUID(s). No provider key belongs in source code.
+- Supabase Auth Site URL should be `https://thecrazy8.github.io/corpocrusherAI/`; permit that URL and `http://localhost:8080/` as redirect URLs.
 
 ## What actually works in this version
 
