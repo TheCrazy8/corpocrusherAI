@@ -21,7 +21,7 @@ window.BrowserAI = (() => {
     return new Promise((resolve, reject) => {
       try {
         if (!worker) {
-          worker = new Worker(new URL('browser-ai-worker.js', location.href), {type:'module'});
+          worker = new Worker(new URL('browser-ai-worker.js?v=0.2.1', location.href), {type:'module'});
           worker.onmessage = ({data}) => {
             if (!active || data.id !== active.id) return;
             if (data.type === 'status') active.onProgress(data.message);
