@@ -4,6 +4,8 @@ from train_model import (normalize, prompt_key, split_examples, read_jsonl, enco
                          source_settings, normalize_document, classify, document_key, split_documents,
                          encode_document, read_local_text)
 import tempfile
+import json
+from prepare_task_data import candidate, read_approved
 from pathlib import Path
 
 
@@ -75,6 +77,38 @@ class Tests(unittest.TestCase):
             bad.write_text('{"prompt": "not raw text"}\n', encoding="utf-8")
             with self.assertRaises(ValueError):
                 read_local_text(bad, 100)
+
+    def test_task_filter(self):
+        row = {"pool":"coding_additions", "task_id":"example", "instruction":"Fix this benign bug.",
+               "source_license":"MIT", "usage":None, "training_admissible":None}
+        self.assertIsNotNone(candidate(row, "coding", "revision"))
+        self.assertIsNone(candidate(dict(row, training_admissible=False), "coding", "revision"))
+        self.assertIsNone(candidate(dict(row, usage="held_out_eval"), "coding", "revision"))
+        self.assertIsNone(candidate(dict(row, pool="coding_baseline"), "coding", "revision"))
+        self.assertIsNone(candidate(dict(row, pool="cyber_authorization"), "cyber", "revision"))
+        self.assertIsNone(candidate(dict(row, pool="knowledge_work"), "knowledge_work", "revision"))
+        self.assertIsNotNone(candidate(dict(row, pool="knowledge_work", nine_point_qualified=True),
+                                       "knowledge_work", "revision"))
+    def test_reviewed_tasks(self):
+        item = candidate({"pool":"coding_additions", "task_id":"task-example",
+                          "instruction":"Fix an example list bug.", "source_license":"MIT"},
+                         "coding", "revision")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "review.jsonl"
+            path.write_text(json.dumps(item)+"\n", encoding="utf-8")
+            self.assertEqual(read_approved(path), ([], []))
+            item.update({"approved_for_training":True, "license_reviewed":True,
+                         "reviewed_prompt":"How do I append to a Python list?",
+                         "reviewed_answer":"Use list.append(value)."})
+            path.write_text(json.dumps(item)+"\n", encoding="utf-8")
+            examples, provenance = read_approved(path)
+            self.assertEqual(len(examples), 1)
+            self.assertEqual(provenance[0]["task_id"], "task-example")
+            self.assertNotIn("original_instruction", provenance[0])
+            item["license_reviewed"] = False
+            path.write_text(json.dumps(item)+"\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                read_approved(path)
 
     def test_seed(self):
         self.assertGreaterEqual(len(read_jsonl(HERE / "training_examples.jsonl")), 30)

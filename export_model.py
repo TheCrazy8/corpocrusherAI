@@ -75,6 +75,9 @@ def main():
         sources_file = run / "document_sources.jsonl"
         if sources_file.is_file():
             shutil.copy2(sources_file, bundle / sources_file.name)
+        task_sources = run / "reviewed_task_sources.json"
+        if task_sources.is_file():
+            shutil.copy2(task_sources, bundle / task_sources.name)
         # Do not imply the raw document sources have the same terms as the base.
         # Even chat datasets can have separate attribution/redistribution requirements.
         licenses = {d.get("declared_license") for d in manifest.get("datasets", [])}

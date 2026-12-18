@@ -11,6 +11,8 @@ conversations.
 Hugging Face datasets, raw documents, and your own JSONL examples. The v2 trainer supports a raw-text stage (including a bounded Wikipedia sample), followed by chat fine-tuning, with document-level validation splits and source attribution. Includes a Windows 11 AMD Radeon setup guide, local comparison chat, and an ONNX exporter for small browser-compatible profiles. New weights require training
 and testing on your PC; the existing hosted app is unchanged.
 
+Agent-task datasets are tracked in `training_task_sources.json`. UltraTerminal has an explicit human-review-to-chat-training workflow via `prepare_task_data.py` and `--task-review`; the app does not execute task bundles. See the training guide for details.
+
 ## Model and dataset library (v0.3)
 
 Open [Models & datasets](https://thecrazy8.github.io/corpocrusherAI/library.html).

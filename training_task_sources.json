@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "repo": "harness-hub/UltraTerminal",
+      "config": "default",
+      "status": "review-required",
+      "purpose": "agent tasks; only original, reviewed, self-contained chat examples enter LoRA training",
+      "license": "mixed-per-task",
+      "splits": [
+        {"split": "coding", "pool": "coding_additions", "rows": 8},
+        {"split": "knowledge_work", "pool": "knowledge_work", "rows": 22}
+      ],
+      "excluded": ["coding_baseline", "business_automation", "cyber", "hard", "held_out_eval", "quarantine_only"]
+    }
+  ]
+}

@@ -225,6 +225,52 @@ Raw training can improve familiarity with text patterns, but it does not turn
 a small model into a reliable encyclopedia or provide live information. Retrieval
 with source links is a separate feature and is often preferable for factual queries.
 
+### UltraTerminal: reviewed agent-task examples
+
+[UltraTerminal](https://huggingface.co/datasets/harness-hub/UltraTerminal) is
+a reinforcement-learning task inventory, not a chat response dataset. Each task
+describes a problem, but its reference solution and grader are separate files.
+It does not become useful supervised training data just by training on the
+instruction field.
+
+The new `training_task_sources.json` registry lists UltraTerminal as review-required.
+Its metadata importer samples up to eight `coding_additions` tasks and 22
+nine-point-reviewed `knowledge_work` tasks. It excludes the quarantined and
+held-out rows, other task pools, cyber and hard splits. Individual licenses
+vary and a pending admissibility flag does not mean approved for training.
+No bundle, executable, solution, container or hidden grader is downloaded or run;
+the importer only reads the public metadata inventory.
+
+```powershell
+py prepare_task_data.py
+```
+
+Open the generated `training-data/ultraterminal_review.jsonl` in a text editor.
+For each task you choose, independently check its source rights and suitability,
+write a concise self-contained `reviewed_prompt` and a correct, original
+`reviewed_answer`, and mark `license_reviewed` and
+`approved_for_training` true only after review. Avoid confidential input,
+tasks requiring external actions, cyber tasks, and answers that pretend to have
+performed missing operations. The original task instruction is never
+automatically used as a training completion. If needed, rewrite the prompt
+to fit the trainer's 512-token context. Leave `original_instruction` and
+`source` untouched.
+
+```powershell
+py prepare_task_data.py --validate-review training-data/ultraterminal_review.jsonl
+py train_model.py --validate --task-review training-data/ultraterminal_review.jsonl
+py train_model.py --profile desktop --config training_config_wikipedia.json --task-review training-data/ultraterminal_review.jsonl --output training-output/corpocrusher-tasks-v1
+```
+
+Only approved examples are added to the chat stage. The training run records
+public task provenance in `reviewed_task_sources.json`, copied into a browser
+export for attribution review. Keep your review files in the ignored
+`training-data/` directory. These checks validate the local metadata format and
+flags; they do not independently verify your answer, copyright rights, or the
+truth of a hand-edited source record. The default chat and Wikipedia configs
+remain runnable without task-review data. True interactive agent reinforcement
+learning with container isolation and reward verification is not implemented.
+
 ## 5. Test the results
 
 ```powershell

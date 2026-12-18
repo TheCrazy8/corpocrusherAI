@@ -326,10 +326,26 @@ def train(args, cfg):
     if max_chars < 100 or max_total_chars < max_chars or not 1 <= max_chunks <= 128:
         raise ValueError("Invalid document budgets")
     local = []
+    task_provenance = []
     if args.stage != "text":
         local = read_jsonl(HERE / cfg["local_examples"])
         for local_path in args.local_data:
             local.extend(read_jsonl(local_path))
+        if args.task_review:
+            from prepare_task_data import read_approved
+            seen_tasks = set()
+            for path in args.task_review:
+                examples, provenance = read_approved(path)
+                for example, source in zip(examples, provenance):
+                    key = (source["repo"], source["task_id"])
+                    if key in seen_tasks:
+                        raise ValueError("Duplicate approved task across review files")
+                    seen_tasks.add(key)
+                    local.append(normalize(example))
+                    task_provenance.append(source)
+            if not task_provenance:
+                raise ValueError("No approved task examples. Fill the review file before training.")
+            print(f"Approved reviewed task examples: {len(task_provenance)}")
     documents = []
     if args.stage != "chat":
         for local_path in args.local_text:
@@ -396,7 +412,10 @@ def train(args, cfg):
     write_json(out / "manifest.json", {"name": "CorpocrusherAI", "base_model": base, "base_revision": rev,
                "datasets": manifest, "config": cfg, "smoke": args.smoke, "stages": stage_info,
                "local_chat_examples": len(local), "local_text_documents": len(documents) - len(hub_documents),
-               "publication_review_required": bool(documents or args.local_data or args.local_text)})
+               "reviewed_task_examples": len(task_provenance),
+               "publication_review_required": bool(documents or args.local_data or args.local_text or task_provenance)})
+    if task_provenance:
+        write_json(out / "reviewed_task_sources.json", task_provenance)
     metrics = {}
     scores = {}
     # The same LoRA adapter is updated first on raw text, then on supervised chat.
@@ -444,6 +463,7 @@ def main():
     p.add_argument("--validate", action="store_true", help="Check local JSONL and split without ML dependencies")
     p.add_argument("--local-only", action="store_true")
     p.add_argument("--local-data", action="append", default=[], help="Additional reviewed JSONL file")
+    p.add_argument("--task-review", action="append", default=[], help="Human-approved task-review JSONL")
     p.add_argument("--local-text", action="append", default=[], help="Reviewed TXT/MD/text JSONL document file")
     p.add_argument("--stage", choices=("auto", "chat", "text"), default="auto",
                    help="auto: raw text stage then chat stage, when data is available")
@@ -462,6 +482,20 @@ def main():
             rows = read_jsonl(HERE / cfg["local_examples"])
             for path in args.local_data:
                 rows.extend(read_jsonl(path))
+            if args.task_review:
+                from prepare_task_data import read_approved
+                seen = set()
+                for path in args.task_review:
+                    approved, provenance = read_approved(path)
+                    for example, source in zip(approved, provenance):
+                        key = (source["repo"], source["task_id"])
+                        if key in seen:
+                            raise ValueError("Duplicate approved task across review files")
+                        seen.add(key)
+                        rows.append(normalize(example))
+                if not seen:
+                    raise ValueError("No approved task examples. Fill the review file before training.")
+                print(f"Validated {len(seen)} approved task examples")
             a, b = split_examples(rows, cfg["seed"], cfg["eval_fraction"])
             print(f"Validated local chats: {len(a)} training and {len(b)} held-out examples")
         if args.stage != "chat" and args.local_text:
