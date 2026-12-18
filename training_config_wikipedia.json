@@ -1,0 +1,40 @@
+{
+  "seed": 42,
+  "local_examples": "training_examples.jsonl",
+  "datasets": [
+    {
+      "repo": "HuggingFaceTB/smol-smoltalk",
+      "split": "train",
+      "rows": 2000,
+      "license": "apache-2.0",
+      "format": "chat"
+    },
+    {
+      "repo": "HuggingFaceH4/ultrachat_200k",
+      "split": "train_sft",
+      "rows": 2000,
+      "format": "chat",
+      "license": "mit"
+    },
+    {
+      "repo": "wikimedia/wikipedia",
+      "config": "20231101.en",
+      "split": "train",
+      "rows": 1000,
+      "format": "text",
+      "text_field": "text",
+      "license": "cc-by-sa-3.0 / gfdl (review dataset terms)"
+    }
+  ],
+  "eval_fraction": 0.1,
+  "max_length": 512,
+  "lora_rank": 8,
+  "gradient_accumulation": 8,
+  "epochs": 1,
+  "learning_rate": 0.0001,
+  "max_document_chars": 24000,
+  "max_text_total_chars": 25000000,
+  "max_text_chunks_per_document": 4,
+  "text_epochs": 1,
+  "text_learning_rate": 5e-05
+}

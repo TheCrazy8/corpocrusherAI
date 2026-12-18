@@ -1,9 +1,14 @@
 """Dependency-free tests for the training dataset pipeline."""
 import unittest
-from train_model import normalize, prompt_key, split_examples, read_jsonl, encode, HERE
+from train_model import (normalize, prompt_key, split_examples, read_jsonl, encode, HERE,
+                         source_settings, normalize_document, classify, document_key, split_documents,
+                         encode_document, read_local_text)
+import tempfile
+from pathlib import Path
 
 
 class FakeTokenizer:
+    eos_token_id = 0
     def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=False):
         text = "".join(m["role"] + ":" + m["content"] + "\n" for m in messages)
         return text + ("assistant:" if add_generation_prompt else "")
@@ -31,6 +36,46 @@ class Tests(unittest.TestCase):
         response = [chr(i) for i in record["labels"] if i != -100]
         self.assertEqual("".join(response), "answer\n")
         self.assertIsNone(encode(row, FakeTokenizer(), 1))
+    def test_source_config(self):
+        source = source_settings({"repo":"wikimedia/wikipedia", "split":"20231101.en/train", "rows":"1000"})
+        self.assertEqual((source["config"], source["split"], source["rows"]), ("20231101.en", "train", 1000))
+        with self.assertRaises(ValueError):
+            source_settings({"repo":"wikimedia/wikipedia", "rows":6410000})
+        with self.assertRaises(ValueError):
+            source_settings({"repo":"a/b", "rows":5, "format":"unsupported"})
+    def test_auto_detect(self):
+        auto = source_settings({"repo":"a/b", "rows":1})
+        self.assertEqual(classify({"instruction":"Hi", "output":"Hello"}, auto, 200)[0], "chat")
+        self.assertEqual(classify({"title":"Stars", "text":"A long article."}, auto, 200)[0], "text")
+        self.assertIsNone(classify({"messages": "invalid", "text":"untrusted"}, auto, 200))
+        explicit = source_settings({"repo":"a/b", "rows":1,"format":"text", "text_field":"content"})
+        self.assertEqual(classify({"content":"raw text"}, explicit, 200)[1]["text"], "raw text")
+    def test_document_split(self):
+        a = normalize_document({"text":"First     article", "url":"https://example.com/a"})
+        b = normalize_document({"text":"FIRST article"})
+        c = normalize_document({"text":"Second article"})
+        train, val = split_documents([a, b, c], 42, 0.1)
+        self.assertEqual(len(train)+len(val), 2)
+        self.assertFalse({document_key(x) for x in train} & {document_key(x) for x in val})
+    def test_document_chunks(self):
+        doc = normalize_document({"text":"abcdefghij"})
+        records = encode_document(doc, FakeTokenizer(), 4, 2)
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["labels"], [-100, ord("b"), ord("c"), ord("d")])
+        self.assertEqual(records[1]["input_ids"], [ord(c) for c in "efgh"])
+        doc = normalize_document({"text":"abcdef"}, max_chars=3)
+        self.assertTrue(doc["truncated"])
+        self.assertEqual(encode_document(doc, FakeTokenizer(), 10, 1)[0]["input_ids"], [ord(c) for c in "abc"])
+    def test_local_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "a.jsonl"
+            file.write_text('{"text": "One."}\n{"text": "Two."}\n', encoding="utf-8")
+            self.assertEqual(len(read_local_text(file, 100)), 2)
+            bad = Path(tmp) / "bad.jsonl"
+            bad.write_text('{"prompt": "not raw text"}\n', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                read_local_text(bad, 100)
+
     def test_seed(self):
         self.assertGreaterEqual(len(read_jsonl(HERE / "training_examples.jsonl")), 30)
 

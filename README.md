@@ -8,9 +8,7 @@ conversations.
 ## Train your own CorpocrusherAI model
 
 [Training guide](TRAINING.md): fine-tune a SmolLM2 model locally with
-Hugging Face datasets and your own JSONL examples. Includes a Windows 11
-AMD Radeon setup guide, LoRA training, local comparison chat, and an ONNX
-exporter for small browser-compatible profiles. New weights require training
+Hugging Face datasets, raw documents, and your own JSONL examples. The v2 trainer supports a raw-text stage (including a bounded Wikipedia sample), followed by chat fine-tuning, with document-level validation splits and source attribution. Includes a Windows 11 AMD Radeon setup guide, local comparison chat, and an ONNX exporter for small browser-compatible profiles. New weights require training
 and testing on your PC; the existing hosted app is unchanged.
 
 ## Model and dataset library (v0.3)

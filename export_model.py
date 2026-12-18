@@ -72,12 +72,23 @@ def main():
                 if not path.name.endswith(".safetensors.index.json"):
                     shutil.copy2(path, bundle / path.name)
         shutil.copy2(run / "manifest.json", bundle / "training_manifest.json")
+        sources_file = run / "document_sources.jsonl"
+        if sources_file.is_file():
+            shutil.copy2(sources_file, bundle / sources_file.name)
+        # Do not imply the raw document sources have the same terms as the base.
+        # Even chat datasets can have separate attribution/redistribution requirements.
+        licenses = {d.get("declared_license") for d in manifest.get("datasets", [])}
+        needs_review = bool(manifest.get("publication_review_required") or licenses - {"apache-2.0"})
+        license_field = "other" if needs_review else "apache-2.0"
         (bundle / "README.md").write_text(
-            "---\nlicense: apache-2.0\nbase_model: " + manifest["base_model"] +
+            "---\nlicense: " + license_field + "\nbase_model: " + manifest["base_model"] +
             "\npipeline_tag: text-generation\ntags:\n- onnx\n- transformers.js\n---\n"
             "# CorpocrusherAI\n\nLocal LoRA fine-tune of " + manifest["base_model"] +
             " (see training_manifest.json for base revision and datasets). "
-            "Derived from SmolLM2 under Apache 2.0. Review all source licenses before publishing.\n\n"
+            "The SmolLM2 base is Apache 2.0; the generated license metadata is not a legal determination. "
+            "Review all dataset rights and attribution before publishing. "
+            "For raw Hub documents, document_sources.jsonl records the sampled source metadata. "
+            "Do not assume a trained model is free of source material or private data.\n\n"
             "Quantized cached decoder export. CPU ONNX loading was checked; "
             "browser compatibility, accuracy, and safety require separate testing. "
             "This small experimental model can hallucinate and is not a reliable source of facts.\n",

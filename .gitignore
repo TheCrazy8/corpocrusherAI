@@ -7,3 +7,4 @@ __pycache__/
 training-output/
 model-output/
 training-data/
+.venv-rocm/

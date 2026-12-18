@@ -1,8 +1,7 @@
 # Train CorpocrusherAI on your PC
 
 CorpocrusherAI is an experimental general-purpose model for chat, writing,
-coding, creativity, and productivity. This toolkit **fine-tunes** existing
-SmolLM2 instruction models using LoRA rather than training from scratch.
+coding, creativity, and productivity. This toolkit **adapts** existing SmolLM2 instruction models using LoRA rather than training from scratch. It supports raw-text continued pretraining followed by conversational fine-tuning.
 It does not replace the current GitHub Pages application or its Supabase accounts.
 
 ## 1. Choose a profile
@@ -47,8 +46,8 @@ the AMD guide (ROCm SDK and PyTorch wheels). Then run:
 ```powershell
 python -m pip install -r requirements-training.txt
 python -m pip check
-python train_model.py --hardware
-python train_model.py --validate
+py train_model.py --hardware
+py train_model.py --validate
 python -m unittest -v test_training.py
 ```
 
@@ -66,21 +65,21 @@ downloads, tokenization, GPU training, validation and merging; it is not a
 finished model.
 
 ```powershell
-python train_model.py --profile tiny --smoke --local-only --output training-output/smoke
+py train_model.py --profile tiny --smoke --local-only --output training-output/smoke
 ```
 
 If successful, train the desktop model on local data plus a bounded sample
 from Hugging Face:
 
 ```powershell
-python train_model.py --profile desktop --output training-output/corpocrusher-desktop-v1
+py train_model.py --profile desktop --output training-output/corpocrusher-desktop-v1
 ```
 
 To build a different browser model, train a separate adapter on the smaller
 base instead (adapters are **not interchangeable** across model sizes):
 
 ```powershell
-python train_model.py --profile browser --output training-output/corpocrusher-browser-v1
+py train_model.py --profile browser --output training-output/corpocrusher-browser-v1
 ```
 
 If memory is tight, reduce `max_length` in a separate copy of
@@ -95,8 +94,7 @@ to your working directory.
 The bundled [smol-smoltalk dataset](https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk)
 is a compact chat instruction dataset. SmolLM2 already saw this dataset during
 its original training; sampled rows serve as rehearsal, not novel knowledge
-or an independent benchmark. The toolkit starts with 1,500 sampled rows and
-40 original assistant examples.
+or an independent benchmark. The default configuration starts with 2,000 sampled Smol-SmolTalk rows, 2,000 UltraChat training rows, and 40 original assistant examples. Some rows will be discarded because of their length or format.
 
 Edit a copy of `training_config.json` to add another reviewed dataset:
 
@@ -128,8 +126,8 @@ conversation per line:
 Validate and then train:
 
 ```powershell
-python train_model.py --validate --local-data training-data/my_examples.jsonl
-python train_model.py --profile desktop --local-data training-data/my_examples.jsonl --output training-output/desktop-v2
+py train_model.py --validate --local-data training-data/my_examples.jsonl
+py train_model.py --profile desktop --local-data training-data/my_examples.jsonl --output training-output/desktop-v2
 ```
 
 The trainer accepts text chat messages, instruction/output, or prompt/completion
@@ -142,6 +140,90 @@ Never paste passwords, keys, private account records, or someone else's personal
 conversations into training examples. The app's Supabase chats are **not**
 automatically downloaded or trained on. The generated models may memorize data.
 For evaluation, keep new prompts outside the training set.
+
+### Raw documents and Wikipedia (training toolkit v2)
+
+Use the bundled `training_config_wikipedia.json` for a two-stage run. It
+intentionally samples 1,000 English Wikipedia documents from the November 2023
+dump, rather than attempting the entire collection. The default chat-only config
+still works. Start with a tiny two-stage hardware smoke test:
+
+```powershell
+git pull
+py train_model.py --config training_config_wikipedia.json --validate
+py train_model.py --profile tiny --config training_config_wikipedia.json --smoke --output training-output/wiki-smoke
+```
+
+After successful testing, train the desktop profile (new output folder):
+
+```powershell
+py train_model.py --profile desktop --config training_config_wikipedia.json --output training-output/corpocrusher-wiki-v1
+```
+
+The example source object is:
+
+```json
+{
+  "repo": "wikimedia/wikipedia",
+  "config": "20231101.en",
+  "split": "train",
+  "format": "text",
+  "text_field": "text",
+  "rows": 1000,
+  "license": "cc-by-sa-3.0 / gfdl (review dataset terms)"
+}
+```
+
+The Hub config and split are separate. The trainer also accepts an old pasted
+`"split": "20231101.en/train"` when config is omitted; it normalizes this into
+two fields. `rows` is a per-source upper bound (1–100,000). Whole-dataset
+training is not recommended on a 16 GB GPU. Streaming still uses bandwidth and
+may cache or read large shards.
+
+Use `"format": "chat"` for conversational examples, `"format": "text"` for raw
+documents, or omit it for auto-detection. Use `text_field` for a nonstandard text
+column. Raw documents are cut to a configurable character budget, deduplicated
+and split into training/evaluation by exact normalized document text **before**
+tokenization. Up to `max_text_chunks_per_document` token blocks of
+`max_length` tokens are used from each document. No fake question/answer pairs
+are manufactured from Wikipedia. The raw stage predicts next tokens in the text;
+the chat stage only predicts the final assistant answer. Different articles
+may still contain similar content; the held-out loss is not a factual benchmark.
+
+Default limits: 24,000 characters per document, 25,000,000 raw characters total,
+four chunks per document, 512 tokens per chunk. These are conservative workload
+bounds, not guaranteed VRAM estimates. Select a smaller sample before raising
+limits. Each active stage uses an independent optimizer and separate checkpoint
+directory; both update the same adapter in order. `metrics.json` records each
+stage separately. The final adapter and merged model include both stages.
+
+Optional stage selectors:
+- `--stage auto` (default): raw text first when present, then chat.
+- `--stage text`: only document continued pretraining.
+- `--stage chat`: only chat fine-tuning; explicitly text sources are skipped.
+
+To use private local read-only files, add `--local-text` for each reviewed TXT,
+Markdown, or JSONL file. JSONL needs plain text in a `text` field (optional
+`title`). At least two distinct nonempty documents are required for a document
+split. A TXT/Markdown file counts as one document. No file data is automatically
+uploaded; the trainer only downloads configured Hub sources.
+
+```powershell
+py train_model.py --profile tiny --smoke --local-only --local-text training-data/article1.txt --local-text training-data/article2.txt --output training-output/local-text-smoke
+```
+
+**Publication and attribution:** The Wikimedia dataset card lists CC BY-SA 3.0
+and GFDL. Review its terms, individual article rights, and attribution before
+redistributing weights or data; the toolkit does not determine legal
+compatibility. The trainer preserves sampled public article URL, title, source
+revision, license declaration, and split in `document_sources.jsonl`, without
+storing article bodies in the manifest. Export includes that metadata and avoids
+automatically labeling a mixed-source model Apache-2.0. Keep private files out
+of a public model unless you have permission and have assessed memorization risk.
+
+Raw training can improve familiarity with text patterns, but it does not turn
+a small model into a reliable encyclopedia or provide live information. Retrieval
+with source links is a separate feature and is often preferable for factual queries.
 
 ## 5. Test the results
 
@@ -159,8 +241,8 @@ A 1.7B model is useful for experimentation but will not match large hosted assis
 A run writes:
 - `adapter/`: small trainable LoRA weights and tokenizer
 - `merged/`: complete local SafeTensors model and tokenizer
-- `checkpoints/`: intermediate training checkpoints
-- `manifest.json`, `metrics.json`: settings, resolved revisions and metrics
+- `checkpoints/`: separate intermediate checkpoints for each training stage
+- `manifest.json`, `metrics.json`: settings, resolved revisions and per-stage metrics
 
 ## 6. Deploy a browser version
 
