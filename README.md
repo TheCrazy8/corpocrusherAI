@@ -1,9 +1,46 @@
-# ModularAI — v0.2.0
+# ModularAI — v0.3.0
 
 A hybrid AI workspace with browser-local model inference and an optional Python server. **ModularAI is a provisional name.**
 A static website is served from GitHub Pages; Python runs on separate cloud,
 self-hosted or local infrastructure. Supabase handles authentication and cloud
 conversations.
+
+## Model and dataset library (v0.3)
+
+Open [Models & datasets](https://thecrazy8.github.io/corpocrusherAI/library.html).
+Search public Hugging Face models or paste any public model ID, browse its files,
+and download individual weights (ONNX, GGUF, SafeTensors, etc.) directly from
+Hugging Face. Only compatible instruction/chat ONNX models with a supported
+Transformers.js text-generation architecture can run in browser chat. Choose a
+weight format and CPU/WASM or WebGPU; use **Download & test** before saving.
+The model revision is pinned where the Hub returns a commit SHA. Model weights
+are cached on the device, not uploaded to Supabase. Large models can exceed RAM,
+GPU limits or storage quotas. Private/gated models require access on Hugging Face
+and are not loaded by the app. No remote code is executed from model repos.
+
+Sign in to save up to 32 model presets per account. Return to chat, select the
+Browser AI backend, choose the preset, and use **Load model** or send a message.
+
+Search public Hugging Face datasets or paste a dataset ID; select a config,
+split, offset and up to 100 rows, then select the text columns for import. Or use
+a TXT/Markdown/CSV/JSON/JSONL file up to 1 MB. CSV is imported as plain text
+lines, not as a complex spreadsheet. Review the preview before saving.
+A dataset stores at most 100 text chunks and approximately 88 KB of text per
+import, with 16 dataset slots per account. Larger datasets can be sampled
+in separate imports or downloaded from their source repository. Audio, images,
+and other binary data are not imported as model input.
+
+In browser chat, choose a saved dataset in **Knowledge**. Simple keyword
+matching retrieves up to three relevant snippets, capped to about 1,000
+characters, and supplies them as reference context. This is lightweight retrieval,
+not training, fine-tuning, embeddings or a full dataset analysis engine.
+Dataset text is untrusted and may contain misleading or instruction-like content.
+It is not sent to external model APIs, but imported data and generated replies
+sync to Supabase. Model quality and answer correctness are not guaranteed.
+
+For a fresh Supabase project, apply `sql/setup.sql` followed by
+`sql/library.sql`. The deployed project already has both schemas. Each library
+row has RLS, an authenticated-owner policy, and a per-account slot limit.
 
 ## Use the hosted app
 
@@ -69,7 +106,7 @@ and synchronized history still use Supabase. Do not use it for local-only data.
 ## 1. Create your Supabase project
 
 1. Create a new project at https://supabase.com/dashboard.
-2. In its SQL Editor, run the entire contents of `sql/setup.sql` once.
+2. In its SQL Editor, run the entire contents of `sql/setup.sql` once, then `sql/library.sql`.
 3. Confirm email/password signups are enabled. Keep email confirmation enabled
    for public signups and configure reliable email delivery if going public.
 4. Under Auth URL Configuration, set the Site URL to your GitHub Pages project
@@ -186,7 +223,7 @@ if you want to switch compute backends while keeping your account/history.
     python -m unittest discover -s tests -v
     node test-browser-ai.cjs
 
-The Node test uses mocks for the browser worker and validates request handling, bounded history, model reuse, streamed output and cancellation. Use the hosted compatibility test for actual model inference.
+The Node test uses mocks for the browser worker and validates request handling, bounded history, model switching, model reuse, streamed output, cancellation, model file links, dataset parsing and bounded keyword retrieval. Use the hosted compatibility test for actual model inference.
 
 Mocked tests cover auth failures, cross-user conversation rejection, persistence
 request shape, allowlist, fallback, draft/review, rate limit, and failed generation.
