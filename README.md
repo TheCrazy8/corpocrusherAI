@@ -1,9 +1,36 @@
-# ModularAI — v0.1.1
+# ModularAI — v0.2.0
 
-A Python-first hybrid AI platform starter. **ModularAI is a provisional name.**
+A hybrid AI workspace with browser-local model inference and an optional Python server. **ModularAI is a provisional name.**
 A static website is served from GitHub Pages; Python runs on separate cloud,
 self-hosted or local infrastructure. Supabase handles authentication and cloud
 conversations.
+
+## Use the hosted app
+
+1. Open https://thecrazy8.github.io/corpocrusherAI/ and register or sign in.
+2. Create a conversation. The default **Browser AI (free)** backend uses
+   SmolLM2-135M-Instruct locally via Transformers.js 3.8.1 and WebAssembly.
+3. The first message downloads roughly 140 MB of public model files, plus the
+   runtime and tokenizer. Subsequent messages reuse the loaded model; the
+   browser may cache the files for future sessions. Use Wi-Fi if needed.
+4. Send a short prompt. Generation streams in the UI and both messages are saved
+   together to your Supabase account after successful generation. Stop cancels
+   local generation without saving the draft.
+5. If the model fails, try the [compatibility check](https://thecrazy8.github.io/corpocrusherAI/check-ai.html)
+   or a desktop browser, and use Cloud storage demo to check persistence.
+
+The small 135M model is intended for lightweight experimentation, not the
+quality of a large cloud chatbot. It does not browse the web or run tools, and
+may give wrong or repetitive answers. The CPU/WASM runtime does not require
+WebGPU; speed and memory compatibility vary by browser. Local inputs are
+limited to 1,536 tokens with older conversation turns dropped to fit, and each
+reply to 160 generated tokens.
+
+Model weights: [SmolLM2-135M-Instruct (Apache-2.0)](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct);
+[ONNX MHA conversion](https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX-MHA).
+The browser fetches public model/runtime files, not remote inference.
+No API key or third-party inference account is needed.
+Your account and stored conversations remain in Supabase, not solely on-device.
 
 ## Hosted deployment quick start
 
@@ -11,10 +38,11 @@ conversations.
 - Supabase project: `https://hkzeaylunsdpivzzxzib.supabase.co`
 - The browser already includes the **publishable** Supabase connection key. It does not contain private model API keys.
 - Cloud storage demo lets signed-in users test database persistence without any Python server. It does not generate AI responses.
+- The deployed Python API is https://corpocrusher-ai-api.onrender.com (free instance). It remains optional for browser AI.
 - [Deploy the Python API on Render (Free plan)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FTheCrazy8%2FcorpocrusherAI) using `render.yaml`. Review the selected plan before deploying. Render's free instance spins down when idle and can take about a minute to wake.
 - Once Render reports a successful deploy, copy the exact HTTPS service URL from its dashboard. Open `docs/config.js` and add that URL as a trusted backend. Do not guess the URL: the application passes user authentication tokens to the configured backend.
 - The CORS origin and Supabase settings are already specified in the Blueprint. No separate Render database is required.
-- For generated AI replies, set `MODEL_PROVIDERS` and the appropriate model credential in the **Render environment settings**, and set `ALLOWED_USER_IDS` to your account UUID(s). No provider key belongs in source code.
+- For externally hosted AI replies through Python, set `MODEL_PROVIDERS` and the appropriate model credential in the **Render environment settings**, and set `ALLOWED_USER_IDS` to your account UUID(s). No provider key belongs in source code.
 - Supabase Auth Site URL should be `https://thecrazy8.github.io/corpocrusherAI/`; permit that URL and `http://localhost:8080/` as redirect URLs.
 
 ## What actually works in this version
@@ -23,6 +51,7 @@ conversations.
 - Create, view, refresh and delete cloud-synced conversations.
 - Python API authenticates every chat request with your Supabase user token.
 - Row Level Security and a composite foreign key isolate each user's data.
+- On-device generation with a Web Worker, cancellation, progress, streaming preview, and bounded recent conversation context.
 - Six prompt-based operating modes; provider adapters for OpenAI-compatible
   chat-completion APIs, including local model servers with compatible endpoints.
 - Demo mode (no generative AI), explicit provider selection, automatic ordered
@@ -155,6 +184,9 @@ if you want to switch compute backends while keeping your account/history.
 ## Tests
 
     python -m unittest discover -s tests -v
+    node test-browser-ai.cjs
+
+The Node test uses mocks for the browser worker and validates request handling, bounded history, model reuse, streamed output and cancellation. Use the hosted compatibility test for actual model inference.
 
 Mocked tests cover auth failures, cross-user conversation rejection, persistence
 request shape, allowlist, fallback, draft/review, rate limit, and failed generation.
@@ -167,9 +199,7 @@ ready. Before open public deployment add distributed usage limits and spending
 quotas, request concurrency limits, abuse prevention, account deletion,
 monitoring with redacted logs, dependency locking/auditing, verified browser
 CSP/script integrity, live integration tests, backup/restore and a security
-review. The current rate limiter is per process and resets on restart. There is
-no streaming or idempotent request recovery yet, so refresh the conversation
-before retrying ambiguous failures. The UI shows the latest 200 messages; model
+review. The current server rate limiter is per process and resets on restart. Browser AI streams a draft; the Python API does not stream. There is no idempotent request recovery, so refresh the conversation before retrying ambiguous failures. The UI shows the latest 200 messages; model
 context is bounded to 16 recent messages and 24,000 history characters.
 The server never uses a Supabase service-role key, and clients can alter only
 their own authorized rows. Stored assistant text is not proof of provenance.
