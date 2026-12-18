@@ -4,3 +4,6 @@ __pycache__/
 *.py[cod]
 .env.*
 !.env.example
+training-output/
+model-output/
+training-data/

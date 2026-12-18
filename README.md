@@ -5,6 +5,14 @@ A static website is served from GitHub Pages; Python runs on separate cloud,
 self-hosted or local infrastructure. Supabase handles authentication and cloud
 conversations.
 
+## Train your own CorpocrusherAI model
+
+[Training guide](TRAINING.md): fine-tune a SmolLM2 model locally with
+Hugging Face datasets and your own JSONL examples. Includes a Windows 11
+AMD Radeon setup guide, LoRA training, local comparison chat, and an ONNX
+exporter for small browser-compatible profiles. New weights require training
+and testing on your PC; the existing hosted app is unchanged.
+
 ## Model and dataset library (v0.3)
 
 Open [Models & datasets](https://thecrazy8.github.io/corpocrusherAI/library.html).

@@ -1,0 +1,4 @@
+# Install in the same venv after requirements-training.txt.
+optimum[onnxruntime]==1.24.0
+onnx>=1.17,<2
+onnxruntime>=1.20,<2
