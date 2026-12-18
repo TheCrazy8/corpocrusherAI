@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Browser AI compatibility check · ModularAI</title>
+<link rel="stylesheet" href="style.css"><script defer src="browser-ai.js"></script><script defer src="check-ai.js"></script>
+</head><body><main class="auth"><section class="auth-card diagnostic">
+<div class="brand"><span class="mark">✳</span> ModularAI</div>
+<h1>Browser AI test</h1>
+<p>Try a short model-generated reply on this device. The first test downloads about 140 MB over the internet. No account, API key or conversation is sent to a model provider. Use Wi-Fi if mobile data is limited.</p>
+<button id="test">Run compatibility test</button><button id="stop-test" class="secondary" disabled>Stop</button>
+<p id="test-status" role="status" aria-live="polite">Ready.</p>
+<pre id="test-output" aria-live="polite"></pre>
+<p><a href="./">Return to chat</a></p>
+</section></main></body></html>

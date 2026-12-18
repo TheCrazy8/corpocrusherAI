@@ -1,12 +1,13 @@
 'use strict';
 const el=id=>document.getElementById(id);
 const cfg=window.MODULAR_CONFIG;
-let db, session=null, current=null, busy=false, generation=0, chats=[];
+let db, session=null, current=null, busy=false, localGenerating=false, generation=0, chats=[];
 function status(msg=''){el('status').textContent=msg}
 function authStatus(msg=''){el('auth-status').textContent=msg}
 function fail(e){return e?.message||String(e)}
-function buttonState(){el('send').disabled=busy||!current;el('new').disabled=busy;el('delete').disabled=busy||!current;el('refresh').disabled=busy;el('backend').disabled=busy;el('mode').disabled=busy;el('model').disabled=busy;el('signout').disabled=busy;for(const b of el('chats').children)b.disabled=busy}
+function buttonState(){el('stop').hidden=!localGenerating;el('send').disabled=busy||!current;el('new').disabled=busy;el('delete').disabled=busy||!current;el('refresh').disabled=busy;el('backend').disabled=busy;el('mode').disabled=busy;el('model').disabled=busy;el('signout').disabled=busy;for(const b of el('chats').children)b.disabled=busy}
 async function checked(p){const {data,error}=await p;if(error)throw error;return data}
+function isBrowserAI(){return cfg.backends[el('backend').value]==='browser'}
 function isStorageDemo(){return cfg.backends[el('backend').value]===null}
 function backend(){return cfg.backends[el('backend').value].replace(/\/$/,'')}
 async function api(path,body){
@@ -20,8 +21,14 @@ async function api(path,body){
  return data;
 }
 async function loadModels(){
+ el('privacy').textContent=isBrowserAI()?'Browser AI generates on your device. Your messages and replies are saved in Supabase.':isStorageDemo()?'Cloud storage test: messages are saved in Supabase; no AI generation.':'Chats are saved in Supabase. A configured external model provider may receive recent conversation context.';
  const before=el('backend').value;el('connection').textContent='Connecting…';
  el('model').replaceChildren(new Option('Demo (no AI)','demo'));
+ if(isBrowserAI()){
+  el('model').replaceChildren(new Option(BrowserAI.model.label,BrowserAI.model.id));
+  el('connection').textContent='Local AI · first message downloads ~140 MB · no API key';
+  return;
+ }
  if(isStorageDemo()){el('connection').textContent='Cloud storage test — no AI model connected';return;}
  try{const r=await api('/v1/models');if(before!==el('backend').value||!session)return;
  el('model').replaceChildren(...r.models.map(m=>new Option(m.label+(m.remote?' · remote':''),m.id)));
@@ -40,8 +47,8 @@ async function listChats(){
  buttonState();
 }
 function message(m){const box=document.createElement('article');box.className='message '+(m.role==='user'?'user':'assistant');
- const caption=document.createElement('small');caption.textContent=m.role==='user'?'You':m.models?.includes('storage-demo')?'Cloud storage test':'AI'+(m.models?.length?' · '+m.models.join(' → '):'');
- const body=document.createElement('div');body.className='body';body.textContent=m.content;box.append(caption,body);el('messages').append(box);}
+ const caption=document.createElement('small');caption.textContent=m.role==='user'?'You':m.models?.includes('storage-demo')?'Cloud storage test':m.models?.includes('demo')?'Python demo (no AI)':'AI'+(m.models?.length?' · '+m.models.join(' → '):'');
+ const body=document.createElement('div');body.className='body';body.textContent=m.content;box.append(caption,body);el('messages').append(box);return box;}
 function empty(s='Start a conversation to begin.'){const div=document.createElement('div');div.className='welcome';div.textContent=s;el('messages').replaceChildren(div)}
 async function select(id){
  if(busy)return;current=id;buttonState();const g=++generation;el('chat-title').textContent=chats.find(c=>c.id===id)?.title||'Conversation';
@@ -54,8 +61,10 @@ async function select(id){
 }
 async function begin(s){
  const was=session?.user.id;session=s;
+ if(was && was!==session?.user.id){BrowserAI.stop('Account changed. Generation cancelled.');localGenerating=false;}
+ 
  el('auth').hidden=!!session;el('workspace').hidden=!session;
- if(!session){generation++;current=null;chats=[];el('chats').replaceChildren();empty();return}
+ if(!session){generation++;current=null;chats=[];buttonState();el('chats').replaceChildren();empty();return}
  if(was===session.user.id)return;
  current=null;generation++;el('account').textContent=session.user.email||'Signed in';buttonState();
  try{await listChats();if(chats.length)await select(chats[0].id);await loadModels()}catch(e){status(fail(e))}
@@ -66,20 +75,52 @@ async function createChat(){
  await listChats();await select(row.id);
 }
 async function send(event){
- event.preventDefault();if(busy||!current)return;
+ event.preventDefault();if(busy||!current||!session)return;
  const prompt=el('prompt').value.trim();if(!prompt)return;
- const id=current;busy=true;buttonState();status('Processing your message…');
+ const id=current, owner=session.user.id, local=isBrowserAI(), demo=isStorageDemo();
+ const drafts=[];
+ let saving=false;
+ busy=true;buttonState();status('Processing your message…');
  try{
- if(isStorageDemo()){
-  const base={conversation_id:id,user_id:session.user.id};
-  await checked(db.from('messages').insert([
+  if(local){
+   if(prompt.length>4000)throw new Error('Browser AI supports up to 4,000 characters per message.');
+   const history=await checked(db.from('messages').select('role,content,models').eq('conversation_id',id).order('id',{ascending:false}).limit(16));
+   if(session?.user.id!==owner||current!==id)throw new Error('Account or conversation changed.');
+   const context=history.reverse().filter(m=>!m.models?.some(x=>x==='demo'||x==='storage-demo')).map(({role,content})=>({role,content}));
+   const draftUser=message({role:'user',content:prompt});draftUser.classList.add('draft');drafts.push(draftUser);
+   const draftAI=message({role:'assistant',content:'',models:[BrowserAI.model.id]});draftAI.classList.add('draft');drafts.push(draftAI);
+   const welcome=el('messages').querySelector('.welcome');if(welcome)welcome.hidden=true;
+   const body=draftAI.querySelector('.body');
+   draftAI.querySelector('small').textContent='AI · generating on device';
+   localGenerating=true;buttonState();
+   const answer=await BrowserAI.generate({
+    history:context,prompt,mode:el('mode').value,
+    onProgress:status,
+    onToken:text=>{body.textContent+=text;el('messages').scrollTop=el('messages').scrollHeight;}
+   });
+   localGenerating=false;buttonState();
+   if(session?.user.id!==owner||current!==id)throw new Error('Account or conversation changed.');
+   body.textContent=answer;status('Saving your conversation…');
+   saving=true;
+   const base={conversation_id:id,user_id:owner};
+   await checked(db.from('messages').insert([
     {...base,role:'user',content:prompt,models:[]},
-    {...base,role:'assistant',content:'Cloud storage is connected. Your message and this test response are saved to your account. Choose a configured Python backend for generated AI replies.',models:['storage-demo']}
-  ]));
- }else{await api('/v1/chat',{conversation_id:id,prompt,mode:el('mode').value,model:el('model').value});}
- el('prompt').value='';busy=false;await select(id);status('Saved to your account.')}
- catch(e){status(fail(e)+' — refresh before retrying if the request may have completed.')}
- finally{busy=false;buttonState()}
+    {...base,role:'assistant',content:answer,models:[BrowserAI.model.id]}
+   ]));
+  }else if(demo){
+   const base={conversation_id:id,user_id:owner};saving=true;
+   await checked(db.from('messages').insert([
+    {...base,role:'user',content:prompt,models:[]},
+    {...base,role:'assistant',content:'Cloud storage is connected. Your message and this test response are saved to your account. Choose Browser AI for generated AI replies.',models:['storage-demo']}
+   ]));
+  }else{saving=true;await api('/v1/chat',{conversation_id:id,prompt,mode:el('mode').value,model:el('model').value});}
+  if(session?.user.id!==owner||current!==id)return;
+  el('prompt').value='';busy=false;await select(id);status('Saved to your account.');
+ }catch(e){
+  for(const draft of drafts)draft.remove();
+  const welcome=el('messages').querySelector('.welcome');if(welcome)welcome.hidden=false;
+  if(session?.user.id===owner&&current===id)status(fail(e)+(saving?' — refresh before retrying if the request may have completed.':''));
+ }finally{localGenerating=false;busy=false;buttonState()}
 }
 async function init(){
  try{
@@ -92,9 +133,10 @@ async function init(){
    await checked(db.auth.signUp({email:el('email').value,password:el('password').value,options:{emailRedirectTo:location.origin+location.pathname}}));authStatus('Account created. Check your email if confirmation is required.')}catch(e){authStatus(fail(e))}};
   el('new').onclick=()=>createChat().catch(e=>status(fail(e)));
   el('signout').onclick=()=>checked(db.auth.signOut()).catch(e=>status(fail(e)));
-  el('backend').onchange=()=>loadModels();
+  el('backend').onchange=()=>{if(!isBrowserAI())BrowserAI.stop();loadModels();};
   el('refresh').onclick=()=>current?select(current).catch(e=>status(fail(e))):listChats().catch(e=>status(fail(e)));
   el('delete').onclick=async()=>{if(!current||!confirm('Permanently delete this conversation and its messages?'))return;try{await checked(db.from('conversations').delete().eq('id',current));current=null;generation++;empty();el('chat-title').textContent='Your workspace';await listChats();status('Conversation deleted.')}catch(e){status(fail(e))}};
+  el('stop').onclick=()=>BrowserAI.stop();
   el('composer').onsubmit=send;
   db.auth.onAuthStateChange((_event,s)=>{setTimeout(()=>begin(s),0)});
   const result=await checked(db.auth.getSession());await begin(result.session);

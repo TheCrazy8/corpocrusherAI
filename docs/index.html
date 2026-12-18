@@ -4,10 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ModularAI</title>
 <meta name="description" content="Your personal AI workspace">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; connect-src 'self' https: http://localhost:8000 http://127.0.0.1:8000; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self'; connect-src 'self' https: http://localhost:8000 http://127.0.0.1:8000; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="style.css">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
 <script defer src="config.js"></script>
+<script defer src="browser-ai.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -41,9 +42,9 @@
    </div>
   </header>
   <div class="thread" id="messages" aria-live="polite"><div class="welcome"><span class="mark">✳</span><h2>What are we working on?</h2><p>Start a conversation to begin.</p></div></div>
-  <div class="bottom"><p id="status" role="status"></p><button id="refresh" class="secondary">Refresh</button><button id="delete" class="secondary">Delete chat</button>
+  <div class="bottom"><p id="status" role="status"></p><button id="stop" class="secondary" hidden>Stop AI</button><button id="refresh" class="secondary">Refresh</button><button id="delete" class="secondary">Delete chat</button>
    <form id="composer"><textarea id="prompt" rows="3" maxlength="8000" placeholder="Send a message…" aria-label="Message" required></textarea><button type="submit" id="send">Send</button></form>
-   <small>Chats are saved to your account in Supabase. Real model providers may receive conversation context.</small>
+   <small><span id="privacy">Chats are saved to your account in Supabase. Browser AI generates replies on your device.</span> <a href="check-ai.html" target="_blank" rel="noopener">Check browser AI compatibility</a>.</small>
   </div>
  </main>
 </div>
