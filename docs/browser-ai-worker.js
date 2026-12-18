@@ -1,5 +1,22 @@
 // Only public model/runtime files are downloaded; generation is local.
-import { pipeline, env, TextStreamer } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+let runtime = null;
+async function loadRuntime(id) {
+  if (runtime) return runtime;
+  emit(id,'status',{message:'Loading the browser AI runtime…'});
+  try {
+    runtime = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
+  } catch (error) {
+    throw new Error('Could not download the Transformers.js runtime: ' + (error?.message || String(error)));
+  }
+  const {env} = runtime;
+  env.allowLocalModels = false;
+  env.useBrowserCache = true;
+  if (env.backends.onnx.wasm) {
+    env.backends.onnx.wasm.numThreads = 1;
+    env.backends.onnx.wasm.proxy = false;
+  }
+  return runtime;
+}
 
 const MODEL = 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA';
 const MODE = {
@@ -14,14 +31,6 @@ const MAX_INPUT = 1536;
 const MAX_NEW = 160;
 let generator = null;
 let running = false;
-env.allowLocalModels = false;
-env.useBrowserCache = true;
-// GitHub Pages does not provide cross-origin isolation. Avoid threaded WASM.
-if (env.backends.onnx.wasm) {
-  env.backends.onnx.wasm.numThreads = 1;
-  env.backends.onnx.wasm.proxy = false;
-}
-
 function emit(id, type, extra) { self.postMessage({id,type,...extra}); }
 function makeMessages(history, prompt, mode) {
   const past = history.filter(x => (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string')
@@ -32,6 +41,7 @@ function makeMessages(history, prompt, mode) {
 }
 async function getGenerator(id) {
   if (generator) return generator;
+  const {pipeline} = await loadRuntime(id);
   emit(id,'status',{message:'Downloading AI files on this device (about 140 MB the first time)…'});
   const progress = new Map();
   generator = await pipeline('text-generation', MODEL, {
@@ -66,7 +76,7 @@ self.onmessage = async ({data}) => {
     }
     if (size() > MAX_INPUT) throw new Error('This message is too long for the lightweight model. Try a shorter request.');
     emit(id,'status',{message:'Generating on your device…'});
-    const streamer = new TextStreamer(gen.tokenizer,{
+    const streamer = new runtime.TextStreamer(gen.tokenizer,{
       skip_prompt:true, skip_special_tokens:true,
       callback_function: text => emit(id,'token',{text})
     });

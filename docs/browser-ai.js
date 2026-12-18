@@ -35,7 +35,7 @@ window.BrowserAI = (() => {
           };
           worker.onerror = event => {
             event.preventDefault();
-            stop('Browser AI could not start. Check your connection or try a browser with more available memory.');
+            stop('Browser AI could not start.' + (event.message ? ' ' + event.message : ' The worker did not load. Check your connection and browser compatibility.'));
           };
           worker.onmessageerror = () => stop('Browser AI returned unreadable data. Please retry.');
         }
